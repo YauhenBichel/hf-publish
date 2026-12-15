@@ -52,6 +52,26 @@ class Hub:
     def delete(self, repo: str, repo_type: RepoType) -> None:
         self._api.delete_repo(repo, repo_type=repo_type)
 
+    def info(self, repo: str, repo_type: RepoType, revision: str | None = None) -> dict:
+        """The commit, licence and file names of a repo: what to record before using someone else's files."""
+        get_info = self._api.dataset_info if repo_type == "dataset" else self._api.model_info
+        info = get_info(repo, revision=revision, files_metadata=False)
+        card = getattr(info, "card_data", None) or getattr(info, "cardData", None) or {}
+        license_ = card.get("license") if hasattr(card, "get") else getattr(card, "license", None)
+        tags = list(getattr(info, "tags", None) or [])
+        if license_ is None:                    # the Hub also exposes it as a "license:<id>" tag
+            license_ = next((t.split(":", 1)[1] for t in tags if t.startswith("license:")), None)
+        return {"repo": repo, "type": repo_type, "sha": info.sha, "license": license_,
+                "gated": getattr(info, "gated", False), "files": sorted(s.rfilename for s in (info.siblings or []))}
+
+    def download(self, repo: str, repo_type: RepoType, folder: Path, revision: str | None = None,
+                 include: list[str] | None = None) -> str:
+        """Copy a repo (or the files matching `include`) into `folder` at one commit. Returns the folder."""
+        from huggingface_hub import snapshot_download  # lazily, like HfApi
+
+        return snapshot_download(repo_id=repo, repo_type=repo_type, revision=revision, local_dir=str(folder),
+                                 allow_patterns=include or None)
+
 
 def _lfs_sha256(sibling) -> str | None:
     lfs = getattr(sibling, "lfs", None)

@@ -29,6 +29,8 @@ Python 3.10 or newer. Log in once with `hf auth login` (or set `HF_TOKEN`). hfpu
 | `hfpub publish <owner>/<name> <folder> [--dry-run]` | scan, create, upload and verify |
 | `hfpub verify <owner>/<name> <folder>` | compare the Hub repo with the folder |
 | `hfpub ls <owner>/<name>` | list the files in a Hub repo |
+| `hfpub info <owner>/<name> [--revision R]` | print the commit, licence and file names |
+| `hfpub download <owner>/<name> <folder> [--include GLOB]` | download at one commit; writes `hfpub.json` with commit and licence |
 | `hfpub visibility <owner>/<name> public\|private` | change visibility |
 | `hfpub rename <owner>/<name> <owner>/<new-name>` | rename; the Hub redirects the old URL |
 | `hfpub delete <owner>/<name> --confirm <owner>/<name>` | delete a repo (cannot be undone) |
