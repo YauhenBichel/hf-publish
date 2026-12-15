@@ -63,3 +63,22 @@ def test_delete_needs_exact_confirm(model_dir, hub, fake_api):
 def test_repo_id_is_validated(bad):
     with pytest.raises(SystemExit):
         main(["ls", bad])
+
+
+def test_info_prints_commit_and_licence(hub, capsys):
+    assert main(["info", "someone/data", "--type", "dataset"], hub=hub) == EXIT_OK
+    out = capsys.readouterr().out
+    assert '"sha": "abc123"' in out and '"license": "mit"' in out
+
+
+def test_download_pins_the_commit_and_records_it(hub, tmp_path, monkeypatch, capsys):
+    import json
+
+    seen = {}
+    monkeypatch.setattr(hub, "download", lambda repo, t, folder, rev, inc: seen.update(rev=rev, inc=inc))
+    argv = ["download", "someone/data", str(tmp_path), "--type", "dataset", "--include", "*.parquet"]
+    assert main(argv, hub=hub) == EXIT_OK
+    assert seen == {"rev": "abc123", "inc": ["*.parquet"]}
+    record = json.loads((tmp_path / "hfpub.json").read_text())
+    assert record["sha"] == "abc123" and record["license"] == "mit"
+    assert "@ abc123 (license: mit)" in capsys.readouterr().out

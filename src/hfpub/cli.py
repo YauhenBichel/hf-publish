@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -86,6 +87,22 @@ def cmd_ls(args, hub: Hub) -> int:
     return EXIT_OK
 
 
+def cmd_info(args, hub: Hub) -> int:
+    print(json.dumps(hub.info(args.repo, args.type, args.revision), indent=1))
+    return EXIT_OK
+
+
+def cmd_download(args, hub: Hub) -> int:
+    """Download at one commit, and write that commit and the licence next to the files (`hfpub.json`)."""
+    info = hub.info(args.repo, args.type, args.revision)
+    folder = Path(args.dir)
+    hub.download(args.repo, args.type, folder, info["sha"], args.include)
+    record = {k: info[k] for k in ("repo", "type", "sha", "license")} | {"include": args.include}
+    (folder / "hfpub.json").write_text(json.dumps(record, indent=1) + "\n")
+    print(f"downloaded {repo_url(args.repo, args.type)} @ {info['sha']} (license: {info['license']}) -> {folder}")
+    return EXIT_OK
+
+
 def cmd_visibility(args, hub: Hub) -> int:
     private = args.to == "private"
     hub.set_private(args.repo, args.type, private)
@@ -147,6 +164,10 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--allow-findings", action="store_true", help="upload even if scan finds something")
     add("verify", cmd_verify, "compare the Hub repo with the folder", folder=True)
     add("ls", cmd_ls, "list the files in a Hub repo")
+    add("info", cmd_info, "print a repo's commit, licence and files").add_argument("--revision")
+    p = add("download", cmd_download, "download a repo at one commit; records commit and licence", folder=True)
+    p.add_argument("--revision", help="branch, tag or commit (default: main, resolved to its commit)")
+    p.add_argument("--include", action="append", help="glob of files to fetch; repeatable (default: all)")
     add("visibility", cmd_visibility, "make a repo public or private").add_argument("to", choices=["public", "private"])
     add("rename", cmd_rename, "rename a repo; the Hub redirects the old URL").add_argument("to", type=_repo_id)
     add("delete", cmd_delete, "delete a repo (cannot be undone)").add_argument("--confirm", required=True)
