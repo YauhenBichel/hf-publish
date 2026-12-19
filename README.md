@@ -23,7 +23,7 @@ Python 3.10 or newer. Log in once with `hf auth login` (or set `HF_TOKEN`). hfpu
 | Command | What it does |
 |---|---|
 | `hfpub whoami` | print the logged-in account |
-| `hfpub scan <folder>` | look for secrets, home paths and local addresses |
+| `hfpub scan <folder> [--git-history] [--deny-file F]` | look for secrets, home paths, local addresses and e-mail addresses |
 | `hfpub create <owner>/<name> [--private]` | create a repo (public unless `--private`) |
 | `hfpub upload <owner>/<name> <folder> [--dry-run]` | scan, upload, then verify |
 | `hfpub publish <owner>/<name> <folder> [--dry-run]` | scan, create, upload and verify |
@@ -68,9 +68,20 @@ dry run: would upload to https://huggingface.co/someone/demo:
 | tokens and keys | Hugging Face, GitHub, PyPI, `sk-…` API keys, AWS access keys, PEM private keys |
 | home paths | `/home/<user>/`, `/Users/<user>/` |
 | local addresses | `localhost:<port>`, `127.0.0.1:<port>`, private IP ranges |
+| e-mail addresses | any address, except no-reply senders (`noreply@…`, `…@users.noreply.github.com`) and `example.com/org/net` |
+| your own words | each line of `--deny-file F` (any case), e.g. host and user names; the match is masked |
 | forbidden files | `.env`, `credentials.json`, `id_rsa`, `kubeconfig`, `.netrc`, `*.pem`, `*.key` |
 
 Token and key matches are masked in the output. Files over 20 MiB (weights) are not scanned for text. `.git`, `.venv`, caches and `__pycache__` are skipped and never uploaded.
+
+**Allowed matches.** A `.hfpub-allow` file in the scanned folder lists exact matches that are fine, one per
+line (`#` starts a comment), for example a documented default such as `127.0.0.1:8080`. Only that exact text
+is skipped; `127.0.0.1:9000` on the next line is still a finding. Keep the deny file *outside* the folder: it names
+the private things.
+
+**Git history.** `--git-history` also scans every committed version of every file, and every author, committer
+and commit message, on all refs. A leak removed in a later commit is still published by `git push`, so run it
+before making a repo public.
 
 The scan is a safety net, not a guarantee: read what you publish.
 

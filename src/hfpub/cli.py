@@ -9,7 +9,7 @@ from pathlib import Path
 from . import __version__
 from .hub import Hub, repo_url
 from .manifest import compare, local_manifest
-from .scan import scan
+from .scan import load_rules, scan, scan_git_history
 
 EXIT_OK, EXIT_PROBLEM, EXIT_REFUSED = 0, 1, 2
 
@@ -31,11 +31,25 @@ def cmd_whoami(args, hub: Hub) -> int:
     return EXIT_OK
 
 
+def _scan(args) -> list:
+    folder = Path(args.dir)
+    rules = load_rules(folder, Path(args.deny_file) if args.deny_file else None)
+    findings = scan(folder, rules)
+    if getattr(args, "git_history", False):
+        findings += scan_git_history(folder, rules)
+    return findings
+
+
 def cmd_scan(args, hub: Hub | None) -> int:
-    findings = scan(Path(args.dir))
+    try:
+        findings = _scan(args)
+    except ValueError as exc:
+        print(f"error: {exc}")
+        return EXIT_PROBLEM
     for f in findings:
         print(f)
-    print(f"{len(findings)} finding(s) in {args.dir}")
+    where = f"{args.dir} and its git history" if args.git_history else args.dir
+    print(f"{len(findings)} finding(s) in {where}")
     return EXIT_PROBLEM if findings else EXIT_OK
 
 
@@ -66,7 +80,7 @@ def cmd_upload(args, hub: Hub | None) -> int:
 
 
 def cmd_publish(args, hub: Hub | None) -> int:
-    findings = scan(Path(args.dir))
+    findings = _scan(args)
     if findings and not args.allow_findings:
         for f in findings:
             print(f)
@@ -152,6 +166,9 @@ def build_parser() -> argparse.ArgumentParser:
     add("whoami", cmd_whoami, "print the logged-in account name", repo=False)
     p = add("scan", cmd_scan, "look for secrets, home paths and local addresses", repo=False, offline=True)
     p.add_argument("dir")
+    p.add_argument("--git-history", action="store_true",
+                   help="also scan every committed file version, author and message on all refs")
+    p.add_argument("--deny-file", help="file of words to flag wherever they appear (one per line, any case)")
     p = add("create", cmd_create, "create a repo (public unless --private)")
     p.add_argument("--private", action="store_true")
     for name, func, help_text in (("upload", cmd_upload, "upload a folder, then verify it"),
@@ -162,6 +179,7 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "publish":
             p.add_argument("--private", action="store_true")
             p.add_argument("--allow-findings", action="store_true", help="upload even if scan finds something")
+            p.add_argument("--deny-file", help="file of words to flag wherever they appear (one per line, any case)")
     add("verify", cmd_verify, "compare the Hub repo with the folder", folder=True)
     add("ls", cmd_ls, "list the files in a Hub repo")
     add("info", cmd_info, "print a repo's commit, licence and files").add_argument("--revision")
