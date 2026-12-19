@@ -46,6 +46,11 @@ class FakeApi:
                     for n, b in files.items()]
         return SimpleNamespace(siblings=siblings)
 
+    def dataset_info(self, repo, revision=None, files_metadata=False):
+        names = ["README.md", "data/test.parquet"]
+        return SimpleNamespace(sha="abc123", card_data={"license": "mit"}, tags=["license:mit"], gated=False,
+                               siblings=[SimpleNamespace(rfilename=n) for n in names])
+
     def update_repo_settings(self, repo, repo_type, private):
         self.private[repo] = private
 
